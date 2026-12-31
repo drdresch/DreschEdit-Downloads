@@ -1,0 +1,59 @@
+name: Capture sample project
+on:
+  push:
+    branches: [screenshots/sample-build-53]
+    paths: [.github/workflows/screenshots.yml]
+permissions: {}
+jobs:
+  capture:
+    if: github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 5
+    steps:
+      - name: Open released demo and capture only the editor window
+        run: |
+          curl -fsSL 'https://github.com/drdresch/DreschEdit-Downloads/releases/download/v3.0.0-beta.53/DreschEdit-3.0-Beta-53-Universal-15df821.zip' -o editor.zip
+          echo '7cade079edf18270e7b895c34441515090d9b6adbd27a73efe0df1cd0370bbc4  editor.zip' | shasum -a 256 -c -
+          ditto -xk editor.zip app
+          editor=$(find app -iname '*DreschEdit*.app' -maxdepth 4 | head -1)
+          test -n "$editor"
+          mkdir shots
+          open "$editor"
+          sleep 8
+          cat > window.swift <<'SWIFT'
+          import Cocoa
+          let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements], kCGNullWindowID) as! [[String:Any]]
+          for w in windows where (w["kCGWindowOwnerName"] as? String ?? "").contains("DreschEdit") {
+            let b = w["kCGWindowBounds"] as! [String:Any]
+            if (b["Width"] as! NSNumber).intValue > 800 {
+              print(w["kCGWindowNumber"]!)
+              exit(0)
+            }
+          }
+          exit(1)
+          SWIFT
+          osascript <<'SCRIPT'
+          tell application "System Events"
+            tell (first application process whose name starts with "DreschEdit")
+              set frontmost to true
+              key code 53
+              delay 1
+              click menu item "Open Sample Project" of menu "File" of menu bar 1
+            end tell
+          end tell
+          SCRIPT
+          sleep 5
+          wid=$(swift window.swift)
+          for frame in 1 2 3 4; do
+            osascript -e 'tell application "System Events" to key code 49'
+            sleep 1.6
+            osascript -e 'tell application "System Events" to key code 49'
+            sleep 1
+            screencapture -x -o -l "$wid" "shots/sample-$frame.png"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sample-project
+          path: shots/*.png
+          retention-days: 1
+          if-no-files-found: error
