@@ -44,7 +44,11 @@ jobs:
           SCRIPT
           sleep 5
           wid=$(swift window.swift)
-          for frame in 1 2 3 4; do
+          frame=0
+          for layout in "Motion Design" "Editing" "Color" "Classic"; do
+            frame=$((frame+1))
+            osascript -e "tell application \"System Events\" to tell (first application process whose name starts with \"DreschEdit\") to click menu item \"$layout\" of menu \"Workspaces\" of menu bar 1"
+            sleep 1
             osascript -e 'tell application "System Events" to key code 49'
             sleep 1.6
             osascript -e 'tell application "System Events" to key code 49'
